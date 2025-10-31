@@ -3,7 +3,7 @@ use bevy::prelude::*;
 const PLAYER_SPEED: f32 = 200.0;
 const GRAVITY: f32 = -9.8 * 25.0; // Pixels per second squared (negative for downward pull, further reduced for slower fall)
 const JUMP_VELOCITY: f32 = 400.0; // Positive for upward jump
-const SHUTTLECOCK_INITIAL_SPEED: f32 = 300.0;
+const SHUTTLECOCK_INITIAL_SPEED: f32 = 500.0; // Increased speed
 const SHUTTLECOCK_DRAG: f32 = 0.99; // Multiplier per frame
 const NET_HEIGHT: f32 = 150.0;
 const NET_WIDTH: f32 = 10.0;
@@ -29,9 +29,16 @@ struct ScoreEvent {
     player_id: u8,
 }
 
+#[derive(Component)]
+struct ScoreDisplay; // New component to identify the score display text
+
 fn main() {
     App::new()
-        .add_plugins(DefaultPlugins)
+        .add_plugins(DefaultPlugins.set(AssetPlugin {
+            file_path: "resources".to_string(), // Set the asset folder to "resources"
+            ..default()
+        }))
+        .insert_resource(ClearColor(Color::WHITE)) // Set window background to white
         .add_event::<ScoreEvent>() // Register the event
         .add_systems(Startup, setup)
         .add_systems(Update, (
@@ -45,14 +52,14 @@ fn main() {
         .run();
 }
 
-fn setup(mut commands: Commands) {
-    commands.spawn(
+fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+    commands.spawn((
         TextBundle::from_sections([
             TextSection::new(
                 "Player 1: 0",
                 TextStyle {
                     font_size: 40.0,
-                    color: Color::WHITE,
+                    color: Color::BLACK, // Changed text color to black for white background
                     ..default()
                 },
             ),
@@ -60,7 +67,7 @@ fn setup(mut commands: Commands) {
                 "   Player 2: 0",
                 TextStyle {
                     font_size: 40.0,
-                    color: Color::WHITE,
+                    color: Color::BLACK, // Changed text color to black for white background
                     ..default()
                 },
             ),
@@ -71,18 +78,19 @@ fn setup(mut commands: Commands) {
             left: Val::Px(10.0),
             ..default()
         }),
-    );
+        ScoreDisplay, // Add ScoreDisplay component
+    ));
     commands.spawn(Camera2dBundle::default());
 
     // Player 1
     commands.spawn((
         SpriteBundle {
+            texture: asset_server.load("player.png"),
+            transform: Transform::from_xyz(-300.0, -250.0, 0.0), // Adjust position for Bevy's coordinate system
             sprite: Sprite {
-                color: Color::WHITE,
-                custom_size: Some(Vec2::new(30.0, 60.0)),
+                custom_size: Some(Vec2::new(120.0, 240.0)), // Further doubled size
                 ..default()
             },
-            transform: Transform::from_xyz(-300.0, -250.0, 0.0), // Adjust position for Bevy's coordinate system
             ..default()
         },
         Player {
@@ -96,12 +104,16 @@ fn setup(mut commands: Commands) {
     // Player 2
     commands.spawn((
         SpriteBundle {
-            sprite: Sprite {
-                color: Color::WHITE,
-                custom_size: Some(Vec2::new(30.0, 60.0)),
+            texture: asset_server.load("player.png"),
+            transform: Transform {
+                translation: Vec3::new(300.0, -250.0, 0.0), // Adjust position for Bevy's coordinate system
+                scale: Vec3::new(-1.0, 1.0, 1.0), // Flip horizontally for player 2
                 ..default()
             },
-            transform: Transform::from_xyz(300.0, -250.0, 0.0), // Adjust position for Bevy's coordinate system
+            sprite: Sprite {
+                custom_size: Some(Vec2::new(120.0, 240.0)), // Further doubled size
+                ..default()
+            },
             ..default()
         },
         Player {
@@ -115,12 +127,12 @@ fn setup(mut commands: Commands) {
     // Shuttlecock
     commands.spawn((
         SpriteBundle {
+            texture: asset_server.load("shuttlecock.png"),
+            transform: Transform::from_xyz(-200.0, 100.0, 0.0), // Adjusted initial position for left player
             sprite: Sprite {
-                color: Color::YELLOW,
-                custom_size: Some(Vec2::new(10.0, 10.0)),
+                custom_size: Some(Vec2::new(40.0, 40.0)), // Further doubled size
                 ..default()
             },
-            transform: Transform::from_xyz(-200.0, 100.0, 0.0), // Adjusted initial position for left player
             ..default()
         },
         Shuttlecock {
@@ -192,7 +204,7 @@ fn player_movement(
 
 fn update_score_display(
     player_query: Query<&Player>,
-    mut text_query: Query<&mut Text>,
+    mut text_query: Query<&mut Text, With<ScoreDisplay>>, // Query for Text with ScoreDisplay
 ) {
     let mut player1_score = 0;
     let mut player2_score = 0;
